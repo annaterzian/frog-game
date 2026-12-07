@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from './rng.js';
 import { blob, colorFaces, flatMaterial } from './shapes.js';
+import { buildBody, eyeShell } from './bodies.js';
 
 // Everything that makes one frog look like itself. Later, the frog workshop will
 // create and approve these recipes; for now there is one hand-picked frog.
@@ -27,11 +28,7 @@ export class Frog {
   constructor(recipe = FIRST_FROG) {
     this.recipe = recipe;
     const rng = mulberry32(recipe.seed);
-    const bodyCol = new THREE.Color(recipe.body);
-    const bellyCol = new THREE.Color(recipe.belly);
-    const spotCol = new THREE.Color(recipe.spots);
-    const skin = flatMaterial(bodyCol);
-    const plump = recipe.plumpness;
+    const skin = flatMaterial(new THREE.Color(recipe.body));
 
     // root: where the frog stands and which way it faces.
     // squash: squash-and-stretch happens here, pivoting at the feet.
@@ -52,6 +49,38 @@ export class Frog {
       this.parts.push(mesh);
       return mesh;
     };
+
+    if (recipe.bodyType) buildBody(this, recipe, rng, add, skin);
+    else this.buildOriginal(recipe, rng, add, skin);
+    this.mouthCurve = recipe.mouth ?? 0; // 1: slight smile, 0: flat, -1: slight frown
+
+    // ---- Behaviour state
+    this.time = 0;
+    this.squashSpring = { x: 0, v: 0 }; // + is stretched tall, - is squashed flat
+    this.wobble = { x: 0, v: 0 };
+    this.annoyed = 0; // 1 right after an eye poke, fades to 0
+    this.annoyedEye = null;
+    this.squish = { dir: new THREE.Vector3(0, -1, 0), anchor: new THREE.Vector3(), amount: 0 };
+    this.dent = { x: 0, v: 0, target: 0, center: new THREE.Vector3(), dir: new THREE.Vector3(), part: null };
+    this.lookTarget = new THREE.Vector3(0, 1, 10);
+    this.happiness = 0; // rises while petted, fades slowly
+    this.surprise = 0;
+    this.blinkTimer = 2 + rng() * 3;
+    this.blink = 0;
+    this.croak = 0;
+    this.idleTimer = 6;
+    this.hop = null;
+    this.heading = 0;
+    this.rng = rng;
+  }
+
+  // The original frogs (Pip, Dunk, Mudge, Flim), from before Anna's body types. They're in the
+  // frog reserve now, but frogs already caught still look like this.
+  buildOriginal(recipe, rng, add, skin) {
+    const bodyCol = new THREE.Color(recipe.body);
+    const bellyCol = new THREE.Color(recipe.belly);
+    const spotCol = new THREE.Color(recipe.spots);
+    const plump = recipe.plumpness;
 
     // ---- Body: a squat, lumpy blob with a pale belly and a few darker spots.
     const bodyGeo = blob(rng, { detail: 1, rough: 0.1, sx: 1.25 * plump, sy: 0.8, sz: 1.1 });
@@ -132,31 +161,11 @@ export class Frog {
     const mouthGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.99, 3, 3, true);
     mouthGeo.rotateZ(Math.PI / 2); // lie it along x
     this.mouthRest = mouthGeo.attributes.position.array.slice();
-    this.mouthCurve = recipe.mouth ?? 0;
     const mouth = new THREE.Mesh(mouthGeo, flatMaterial(0x2b2a1f, { side: THREE.DoubleSide }));
     mouth.position.set(0.06, 0.74, 1.05);
     mouth.rotation.set(-0.2, 0, 0.07);
     this.squash.add(mouth);
     this.mouth = mouth;
-
-    // ---- Behaviour state
-    this.time = 0;
-    this.squashSpring = { x: 0, v: 0 }; // + is stretched tall, - is squashed flat
-    this.wobble = { x: 0, v: 0 };
-    this.annoyed = 0; // 1 right after an eye poke, fades to 0
-    this.annoyedEye = null;
-    this.squish = { dir: new THREE.Vector3(0, -1, 0), anchor: new THREE.Vector3(), amount: 0 };
-    this.dent = { x: 0, v: 0, target: 0, center: new THREE.Vector3(), dir: new THREE.Vector3(), part: null };
-    this.lookTarget = new THREE.Vector3(0, 1, 10);
-    this.happiness = 0; // rises while petted, fades slowly
-    this.surprise = 0;
-    this.blinkTimer = 2 + rng() * 3;
-    this.blink = 0;
-    this.croak = 0;
-    this.idleTimer = 6;
-    this.hop = null;
-    this.heading = 0;
-    this.rng = rng;
   }
 
   // ---- Things the player can do to the frog
@@ -291,7 +300,7 @@ export class Frog {
     const rest = this.mouthRest;
     for (let i = 0; i < pos.count; i++) {
       const x = rest[i * 3];
-      pos.array[i * 3 + 1] = rest[i * 3 + 1] + curve * 0.253 * x * x;
+      pos.array[i * 3 + 1] = rest[i * 3 + 1] + curve * (this.mouthBendK ?? 0.253) * x * x;
     }
     pos.needsUpdate = true;
     this.mouth.geometry.computeVertexNormals();
@@ -299,7 +308,7 @@ export class Frog {
 
   // Height of the top of the head above the frog's feet, in world units.
   get headHeight() {
-    return 1.6 * this.size;
+    return (this.headTop ?? 1.6) * this.size;
   }
 
   // Furthest a single hop goes, in world units.
@@ -407,26 +416,21 @@ export class Frog {
       const dz = Math.max(0.5, local.z - eye.group.position.z);
       // Slightly wall-eyed, and the smaller eye only half pays attention.
       const drift = Math.sin(this.time * 0.7 + eye.side) * 0.15 * (1 - eye.follow);
-      const yaw = THREE.MathUtils.clamp(Math.atan2(dx, dz), -0.7, 0.7) * eye.follow + eye.side * 0.3 + drift;
+      const yaw = THREE.MathUtils.clamp(Math.atan2(dx, dz), -0.7, 0.7) * eye.follow + eye.side * (eye.dash ? 0.05 : 0.3) + drift;
       // Pitch is capped low so the pupil never disappears up under the droopy lid.
-      const pitch = THREE.MathUtils.clamp(Math.atan2(dy, dz), -0.5, 0.1) * eye.follow + (eye.side > 0 ? 0.12 : 0);
+      const pitch = THREE.MathUtils.clamp(Math.atan2(dy, dz), -0.5, 0.1) * eye.follow + (eye.side > 0 && !eye.dash ? 0.12 : 0);
       eye.pivot.rotation.y += (yaw - eye.pivot.rotation.y) * Math.min(1, dt * 8);
       eye.pivot.rotation.x += (-pitch - eye.pivot.rotation.x) * Math.min(1, dt * 8);
       // Tiny pupils, even tinier when startled.
-      const p = eye.r * (0.3 - this.surprise * 0.1);
-      eye.pupil.scale.set(p, p, p * 0.5);
+      if (eye.dash) {
+        // A dash pupil: startled makes it shorter and a bit taller, like a widened eye.
+        eye.pupil.scale.set(eye.r * (1 - this.surprise * 0.35), eye.r * (1 + this.surprise * 0.8), eye.r);
+      } else {
+        const p = eye.r * (0.3 - this.surprise * 0.1);
+        eye.pupil.scale.set(p, p, p * 0.5);
+      }
     }
   }
-}
-
-// A low-poly ball (8 sides, 6 rings) with its poles pointing left and right, so its rings
-// run around the x axis. `half` keeps only the top half, for an eyelid.
-function eyeShell(half = false) {
-  const g = half
-    ? new THREE.SphereGeometry(1, 8, 6, Math.PI / 2, Math.PI)
-    : new THREE.SphereGeometry(1, 8, 6);
-  g.rotateZ(Math.PI / 2);
-  return g;
 }
 
 function lerpAngle(a, b, t) {

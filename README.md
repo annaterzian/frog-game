@@ -55,6 +55,8 @@ Low-poly and faceted, but organic. When adding or changing anything that's seen 
 
 - `src/main.js`: renderer, lights, camera, pointer input, main loop
 - `src/frog.js`: the Frog class (look, hops, pokes, petting)
+- `src/bodies.js`: Anna's four body types (Bean, Brick, Pear, Loaf), two versions each, as shape numbers
+- `bodies.html` + `src/bodies-preview.js`: a lineup page of every body type turned five ways (`/bodies.html`)
 - `src/effects.js`: hearts, ripples, dust puffs
 - `src/world/materials.js`: the patterned water shader and swaying grass material
 - `src/world/props.js`: building blocks shared by every pond (islands, water, grass, cattails, trees, logs, lily pads, the mossy hut, signposts)
