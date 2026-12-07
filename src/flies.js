@@ -83,8 +83,10 @@ const SHUT = 0.15; // seconds for the mouth to close again
 // It sits on the front of the face, flat and hidden (scaled to nothing) until it opens.
 function makeGape(frog) {
   const gape = new THREE.Group();
-  gape.position.set(0.04, 0.7, 0.98);
+  if (frog.gapeLocal) gape.position.copy(frog.gapeLocal);
+  else gape.position.set(0.04, 0.7, 0.98);
   gape.rotation.x = -0.15;
+  gape.scale.setScalar(frog.gapeScale ?? 1);
   const inside = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), insideMat);
   inside.scale.set(0.5, 0.01, 0.22);
   gape.add(inside);

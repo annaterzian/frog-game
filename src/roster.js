@@ -7,8 +7,29 @@ import { FIRST_FROG } from './frog.js';
 // Wild frogs have no names: you name a frog when you catch it. The ids are just labels
 // for us (and the workshop).
 // skittish (0..1): how easily the frog gets spooked when you approach it.
+//
+// bodyType is one of Anna's body types (bean, brick, pear, loaf; see src/bodies.js) and
+// variant picks which of its two versions (0 or 1). Body types are looks only for now.
+// Colours are the same for every frog until the colour and eye parts arrive.
+const GREEN = { body: '#8db85e', belly: '#e8e8ae', eyes: '#e6c23e', eyeMismatch: 0.03 };
+
+// One frog per body type and version. mouth: 1 slight smile, 0 flat, -1 slight frown.
+const BODY_FROGS = [
+  { id: 'bean-1', bodyType: 'bean', variant: 0, seed: 101, mouth: 0, skittish: 0.3 },
+  { id: 'bean-2', bodyType: 'bean', variant: 1, seed: 102, mouth: 0.3, skittish: 0.4 },
+  { id: 'brick-1', bodyType: 'brick', variant: 0, seed: 201, mouth: 0, skittish: 0.15 },
+  { id: 'brick-2', bodyType: 'brick', variant: 1, seed: 202, mouth: -0.3, skittish: 0.2 },
+  { id: 'pear-1', bodyType: 'pear', variant: 0, seed: 301, mouth: -0.6, skittish: 0.5 },
+  { id: 'pear-2', bodyType: 'pear', variant: 1, seed: 302, mouth: -0.4, skittish: 0.45 },
+  { id: 'loaf-1', bodyType: 'loaf', variant: 0, seed: 401, mouth: -0.3, skittish: 0.6 },
+  { id: 'loaf-2', bodyType: 'loaf', variant: 1, seed: 402, mouth: 0, skittish: 0.7 },
+].map((f) => ({ ...GREEN, ...f, approved: true }));
+
 export const ROSTER = [
-  { ...FIRST_FROG, id: 'pip', skittish: 0.3, approved: true },
+  ...BODY_FROGS,
+  // The frog reserve: the first four frogs, from before the body types. They no longer turn
+  // up in the wild, but they're kept (and can come back), and frogs you already caught stay.
+  { ...FIRST_FROG, id: 'pip', skittish: 0.3, approved: false, reserve: true },
   {
     id: 'dunk',
     seed: 27,
@@ -19,7 +40,8 @@ export const ROSTER = [
     plumpness: 1.22,
     eyeSize: 0.85,
     skittish: 0.15,
-    approved: true,
+    approved: false,
+    reserve: true,
   },
   {
     id: 'mudge',
@@ -31,7 +53,8 @@ export const ROSTER = [
     plumpness: 1.05,
     eyeSize: 1.2,
     skittish: 0.5,
-    approved: true,
+    approved: false,
+    reserve: true,
   },
   {
     id: 'flim',
@@ -43,7 +66,8 @@ export const ROSTER = [
     plumpness: 0.88,
     eyeSize: 1.1,
     skittish: 0.75,
-    approved: true,
+    approved: false,
+    reserve: true,
   },
 ];
 

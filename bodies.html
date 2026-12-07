@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Frog Season: body types</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; }
+      canvas { display: block; }
+      .label {
+        position: fixed; transform: translate(-50%, -50%); margin: 0; pointer-events: none;
+        font: 800 22px/1 system-ui, sans-serif; letter-spacing: 0.08em; color: #5b5548;
+      }
+      #hint {
+        position: fixed; bottom: 12px; left: 0; right: 0; margin: 0; text-align: center;
+        font: 14px/1.4 system-ui, sans-serif; color: #ccc; opacity: 0.8;
+      }
+      #hint a { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <p id="hint">Each body type, both versions, turned five ways. Hover a frog and it looks at you; press to poke. <a href="./">Back to the game</a></p>
+    <script type="module" src="/src/bodies-preview.js"></script>
+  </body>
+</html>
